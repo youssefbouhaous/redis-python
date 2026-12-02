@@ -186,84 +186,124 @@ def handler(client_s):
                         client_s.sendall(f"${len(k)}\r\n{k}\r\n".encode())
                         client_s.sendall(f"${len(v)}\r\n{v}\r\n".encode())
         elif command.startswith("XREAD"):
-            n = len(lines)
-            arr = lines[6:n:2]
-            keys = []
-            ls = []
-            for x in arr:
-                if x.isalpha():
-                    keys.append(x)
+            if lines[4].upper() == "BLOCK":
+                t = int(lines[6]) + time.time() * 1000
+                key = lines[10]
+                kid = lines[12]
+                found = False
+                while True:
+                    with lock:
+                        if t <= time.time() * 1000:
+                            break
+                        if (
+                            key in d
+                            and type(d[key]) == Steam
+                            and d[key].id >= kid
+                            and len(d[key].data) > 0
+                        ):
+                            for y in d[key].data:
+                                if y > kid:
+                                    found = True
+                                    break
+                    time.sleep(0.01)
+                if not found:
+                    client_s.sendall("*-1\r\n".encode())
                 else:
-                    ls.append(x)
-            if len(keys) > 1:
-                client_s.sendall(f"*{len(keys)}\r\n".encode())
-            else:
-                client_s.sendall(f"*1\r\n".encode())
-            for i in range(len(keys)):
-                key = keys[i]
-                l = ls[i]
-                if not key in d:
-                    client_s.sendall("$-1\r\n".encode())
-                else:
-                    s: Steam = d[key]
-                    data = s.data
-                    output = []
-                    for x in data:
-                        if l < x:
-                            output.append((x, data[x]))
-                    client_s.sendall(f"*2\r\n".encode())
+                    client_s.sendall("*1\r\n*2\r\n".encode())
                     client_s.sendall(f"${len(key)}\r\n{key}\r\n".encode())
-                    client_s.sendall(f"*{len(output)}\r\n".encode())
-                    for x in output:
-                        len_x = len(x[1])
-                        client_s.sendall(f"*2\r\n${len(x[0])}\r\n{x[0]}\r\n".encode())
-                        client_s.sendall(f"*{len_x * 2}\r\n".encode())
-                        for y in x[1]:
-                            k = y[0]
-                            v = y[1]
-                            client_s.sendall(f"${len(k)}\r\n{k}\r\n".encode())
-                            client_s.sendall(f"${len(v)}\r\n{v}\r\n".encode())
-        elif command.startswith("XADD"):
-            key = lines[4]
-            id = lines[6]
-            if id == "*":
-                seq = 0
-                ti = round(time.time() * 1000)
+                    client_s.sendall("*1\r\n*2\r\n".encode())
+
+                    print(d[key].data)
+                    for y in d[key].data:
+                        if y > kid:
+                            x = d[key].data[y][0]
+                            client_s.sendall(f"${len(y)}\r\n{y}\r\n".encode())
+                            client_s.sendall("*2\r\n".encode())
+                            client_s.sendall(f"${len(x[0])}\r\n{x[0]}\r\n".encode())
+                            client_s.sendall(f"${len(x[1])}\r\n{x[1]}\r\n".encode())
+                            break
             else:
-                ti, seq = id.split("-")
-                ti = int(ti)
-            if ti == 0 and seq == "0":
-                client_s.sendall(
-                    "-ERR The ID specified in XADD must be greater than 0-0\r\n".encode()
-                )
-                continue
-            n = len(lines)
-            data = []
-            for i in range(8, n, 2):
-                data.append(lines[i])
-            if not key in d:
-                if seq == "*":
-                    if ti == 0:
-                        seq = 1
-                    elif ti > 0:
-                        seq = 0
-                d[key] = Steam(ti=ti, seq=seq, data=data)
-            else:
-                s: Steam = d[key]
-                if seq == "*":
-                    if s.ti < ti:
-                        seq = 0
+                n = len(lines)
+                arr = lines[6:n:2]
+                keys = []
+                ls = []
+                for x in arr:
+                    if x.isalpha():
+                        keys.append(x)
                     else:
-                        seq = s.seq + 1
-                if ti < s.ti or (ti == s.ti and seq <= s.seq):
+                        ls.append(x)
+                if len(keys) > 1:
+                    client_s.sendall(f"*{len(keys)}\r\n".encode())
+                else:
+                    client_s.sendall(f"*1\r\n".encode())
+                for i in range(len(keys)):
+                    key = keys[i]
+                    l = ls[i]
+                    if not key in d:
+                        client_s.sendall("$-1\r\n".encode())
+                    else:
+                        s: Steam = d[key]
+                        data = s.data
+                        output = []
+                        for x in data:
+                            if l < x:
+                                output.append((x, data[x]))
+                        client_s.sendall(f"*2\r\n".encode())
+                        client_s.sendall(f"${len(key)}\r\n{key}\r\n".encode())
+                        client_s.sendall(f"*{len(output)}\r\n".encode())
+                        for x in output:
+                            len_x = len(x[1])
+                            client_s.sendall(
+                                f"*2\r\n${len(x[0])}\r\n{x[0]}\r\n".encode()
+                            )
+                            client_s.sendall(f"*{len_x * 2}\r\n".encode())
+                            for y in x[1]:
+                                k = y[0]
+                                v = y[1]
+                                client_s.sendall(f"${len(k)}\r\n{k}\r\n".encode())
+                                client_s.sendall(f"${len(v)}\r\n{v}\r\n".encode())
+        elif command.startswith("XADD"):
+            with lock:
+                key = lines[4]
+                id = lines[6]
+                if id == "*":
+                    seq = 0
+                    ti = round(time.time() * 1000)
+                else:
+                    ti, seq = id.split("-")
+                    ti = int(ti)
+                if ti == 0 and seq == "0":
                     client_s.sendall(
-                        "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n".encode()
+                        "-ERR The ID specified in XADD must be greater than 0-0\r\n".encode()
                     )
                     continue
-                s.add(data=data, ti=ti, seq=seq)
-            s: Steam = d[key]
-            id = s.id
-            client_s.sendall(f"${len(id)}\r\n{id}\r\n".encode())
+                n = len(lines)
+                data = []
+                for i in range(8, n, 2):
+                    data.append(lines[i])
+                if not key in d:
+                    if seq == "*":
+                        if ti == 0:
+                            seq = 1
+                        elif ti > 0:
+                            seq = 0
+                    d[key] = Steam(ti=ti, seq=seq, data=data)
+                else:
+                    s: Steam = d[key]
+                    if seq == "*":
+                        if s.ti < ti:
+                            seq = 0
+                        else:
+                            seq = s.seq + 1
+                    if ti < s.ti or (ti == s.ti and seq <= s.seq):
+                        client_s.sendall(
+                            "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n".encode()
+                        )
+                        continue
+                    s.add(data=data, ti=ti, seq=seq)
+                s: Steam = d[key]
+                id = s.id
+                client_s.sendall(f"${len(id)}\r\n{id}\r\n".encode())
 
 
 def main():
