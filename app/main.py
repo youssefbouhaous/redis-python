@@ -193,16 +193,13 @@ def handler(client_s):
                 key = lines[10]
                 kid = lines[12]
                 found = False
+                if kid == "$":
+                    kid = d[key].id
                 while True and not found:
                     with lock:
                         if t != -1 and t <= time.time() * 1000:
                             break
-                        if (
-                            key in d
-                            and type(d[key]) == Steam
-                            and d[key].id >= kid
-                            and len(d[key].data) > 0
-                        ):
+                        if key in d and type(d[key]) == Steam:
                             for y in d[key].data:
                                 if y > kid:
                                     found = True
@@ -214,8 +211,6 @@ def handler(client_s):
                     client_s.sendall("*1\r\n*2\r\n".encode())
                     client_s.sendall(f"${len(key)}\r\n{key}\r\n".encode())
                     client_s.sendall("*1\r\n*2\r\n".encode())
-
-                    print(d[key].data)
                     for y in d[key].data:
                         if y > kid:
                             x = d[key].data[y][0]
