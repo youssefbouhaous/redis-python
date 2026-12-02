@@ -187,13 +187,15 @@ def handler(client_s):
                         client_s.sendall(f"${len(v)}\r\n{v}\r\n".encode())
         elif command.startswith("XREAD"):
             if lines[4].upper() == "BLOCK":
-                t = int(lines[6]) + time.time() * 1000
+                t = -1
+                if lines[6] != "0":
+                    t = int(lines[6]) + time.time() * 1000
                 key = lines[10]
                 kid = lines[12]
                 found = False
-                while True:
+                while True and not found:
                     with lock:
-                        if t <= time.time() * 1000:
+                        if t != -1 and t <= time.time() * 1000:
                             break
                         if (
                             key in d
