@@ -261,11 +261,17 @@ def handler(client_s):
                                 client_s.sendall(f"${len(v)}\r\n{v}\r\n".encode())
         elif command.startswith("INCR"):
             key = lines[4]
-            if key not in d:
-                d[key] = ("0", None)
-            val = d[key]
-            d[key] = (str(int(val[0]) + 1), val[1])
-            client_s.sendall(f":{d[key][0]}\r\n".encode())
+            if key not in d or d[key][0].isdigit():
+                if key not in d:
+                    d[key] = ("0", None)
+                val = d[key]
+                d[key] = (str(int(val[0]) + 1), val[1])
+                client_s.sendall(f":{d[key][0]}\r\n".encode())
+            else:
+                client_s.sendall(
+                    "-ERR value is not an integer or out of range\r\n".encode()
+                )
+
         elif command.startswith("XADD"):
             with lock:
                 key = lines[4]
