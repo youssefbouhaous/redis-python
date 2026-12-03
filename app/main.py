@@ -259,6 +259,13 @@ def handler(client_s):
                                 v = y[1]
                                 client_s.sendall(f"${len(k)}\r\n{k}\r\n".encode())
                                 client_s.sendall(f"${len(v)}\r\n{v}\r\n".encode())
+        elif command.startswith("INCR"):
+            key = lines[4]
+            if key not in d:
+                d[key] = ("0", None)
+            val = d[key]
+            d[key] = (str(int(val[0]) + 1), val[1])
+            client_s.sendall(f":{d[key][0]}\r\n".encode())
         elif command.startswith("XADD"):
             with lock:
                 key = lines[4]
