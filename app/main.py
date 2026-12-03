@@ -45,6 +45,7 @@ def cmds(client_s, lines, command, clientM: Client):
     elif command == "DISCARD":
         if clientM.multiCalled:
             clientM.queue = []
+            clientM.watch = {}
             client_s.sendall("+OK\r\n".encode())
             clientM.multiCalled = False
         else:
