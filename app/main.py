@@ -32,6 +32,7 @@ class Client:
     def __init__(self) -> None:
         self.multiCalled = False
         self.queue = []
+        self.watch = {}
 
 
 def cmds(client_s, lines, command, clientM: Client):
@@ -52,8 +53,14 @@ def cmds(client_s, lines, command, clientM: Client):
         if clientM.multiCalled:
             client_s.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
         else:
+            key = lines[4]
+            if not key in d:
+                clientM.watch[key] = ()
+            else:
+                clientM.watch[key] = d[key]
             client_s.sendall("+OK\r\n".encode())
     elif clientM.multiCalled:
+        print("we should be here")
         client_s.sendall("+QUEUED\r\n".encode())
     elif command.startswith("MULTI"):
         clientM.multiCalled = True
@@ -347,15 +354,28 @@ def handler(client_s):
         line: str = data.decode("utf-8")
         lines = line.split("\r\n")
         command = lines[2].upper()
-
         if clientM.multiCalled:
             if command != "EXEC":
                 clientM.queue.append((lines, command))
-            cmds(client_s, lines, command, clientM)
-            if not clientM.multiCalled:
-                for l, c in clientM.queue:
-                    cmds(client_s, l, c, clientM)
-                clientM.queue = []
+                cmds(client_s, lines, command, clientM)
+            else:
+                invalid = False
+                for kw in clientM.watch:
+                    if (kw in d) and clientM.watch[kw] != d[kw]:
+                        invalid = True
+                        clientM.queue = []
+                        clientM.watch = {}
+                        break
+
+                if invalid:
+                    clientM.multiCalled = False
+                    client_s.sendall("*-1\r\n".encode())
+                else:
+                    cmds(client_s, lines, command, clientM)
+                    if not clientM.multiCalled:
+                        for l, c in clientM.queue:
+                            cmds(client_s, l, c, clientM)
+                        clientM.queue = []
 
         else:
             cmds(client_s, lines, command, clientM)
