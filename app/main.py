@@ -38,7 +38,18 @@ def handler(client_s):
         lines = line.split("\r\n")
         command = lines[2].upper()
 
-        if command.startswith("PING"):
+        if command.startswith("EXEC"):
+            if multiCalled:
+                client_s.sendall("*0\r\n".encode())
+                multiCalled = False
+            else:
+                client_s.sendall("-ERR EXEC without MULTI\r\n".encode())
+        elif multiCalled:
+            client_s.sendall("+QUEUED\r\n".encode())
+        elif command.startswith("MULTI"):
+            multiCalled = True
+            client_s.sendall("+OK\r\n".encode())
+        elif command.startswith("PING"):
             client_s.sendall(b"+PONG\r\n")
         elif command.startswith("ECHO"):
             msg = "$" + str(len(lines[4])) + "\r\n" + lines[4] + "\r\n"
@@ -152,13 +163,16 @@ def handler(client_s):
                     msg = f"${len(x)}\r\n" + x + "\r\n"
                     client_s.sendall(msg.encode())
         elif command.startswith("GET"):
-            x = d[lines[4]]
-            if (not x[1] is None) and x[1] < time.time():
+            if not lines[4] in d:
                 client_s.sendall("$-1\r\n".encode())
             else:
-                msg = x[0]
-                msg: str = "$" + str(len(msg)) + "\r\n" + msg + "\r\n"
-                client_s.sendall(msg.encode())
+                x = d[lines[4]]
+                if (not x[1] is None) and x[1] < time.time():
+                    client_s.sendall("$-1\r\n".encode())
+                else:
+                    msg = x[0]
+                    msg: str = "$" + str(len(msg)) + "\r\n" + msg + "\r\n"
+                    client_s.sendall(msg.encode())
         elif command.startswith("XRANGE"):
             key = lines[4]
             l = lines[6]
@@ -271,15 +285,7 @@ def handler(client_s):
                 client_s.sendall(
                     "-ERR value is not an integer or out of range\r\n".encode()
                 )
-        elif command.startswith("MULTI"):
-            multiCalled = True
-            client_s.sendall("+OK\r\n".encode())
-        elif command.startswith("EXEC"):
-            if multiCalled:
-                client_s.sendall("*0\r\n".encode())
-                multiCalled = False
-            else:
-                client_s.sendall("-ERR EXEC without MULTI\r\n".encode())
+
         elif command.startswith("XADD"):
             with lock:
                 key = lines[4]
