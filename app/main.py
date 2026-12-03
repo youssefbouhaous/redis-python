@@ -273,6 +273,8 @@ def handler(client_s):
                 )
         elif command.startswith("MULTI"):
             client_s.sendall("+OK\r\n".encode())
+        elif command.startswith("EXEC"):
+            client_s.sendall("-ERR EXEC without MULTI\r\n".encode())
         elif command.startswith("XADD"):
             with lock:
                 key = lines[4]
