@@ -271,7 +271,8 @@ def handler(client_s):
                 client_s.sendall(
                     "-ERR value is not an integer or out of range\r\n".encode()
                 )
-
+        elif command.startswith("MULTI"):
+            client_s.sendall("+OK\r\n".encode())
         elif command.startswith("XADD"):
             with lock:
                 key = lines[4]
