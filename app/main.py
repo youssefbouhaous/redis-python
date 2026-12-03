@@ -48,13 +48,17 @@ def cmds(client_s, lines, command, clientM: Client):
             clientM.multiCalled = False
         else:
             client_s.sendall("-ERR DISCARD without MULTI\r\n".encode())
+    elif command == "WATCH":
+        if clientM.multiCalled:
+            client_s.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
+        else:
+            client_s.sendall("+OK\r\n".encode())
     elif clientM.multiCalled:
         client_s.sendall("+QUEUED\r\n".encode())
     elif command.startswith("MULTI"):
         clientM.multiCalled = True
         client_s.sendall("+OK\r\n".encode())
-    elif command == "WATCH":
-        client_s.sendall("+OK\r\n".encode())
+
     elif command.startswith("PING"):
         client_s.sendall(b"+PONG\r\n")
     elif command.startswith("ECHO"):
