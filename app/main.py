@@ -60,6 +60,9 @@ def cmds(client_s, lines, command, clientM: Client):
                 else:
                     clientM.watch[key] = d[key]
             client_s.sendall("+OK\r\n".encode())
+    elif command == "UNWATCH":
+        clientM.watch = {}
+        client_s.sendall("+OK\r\n".encode())
     elif clientM.multiCalled:
         print("we should be here")
         client_s.sendall("+QUEUED\r\n".encode())
