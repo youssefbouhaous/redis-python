@@ -29,7 +29,7 @@ class Steam:
 
 
 def handler(client_s):
-
+    multiCalled = False
     while True:
         data = client_s.recv(1024)
         if not data:
@@ -272,9 +272,14 @@ def handler(client_s):
                     "-ERR value is not an integer or out of range\r\n".encode()
                 )
         elif command.startswith("MULTI"):
+            multiCalled = True
             client_s.sendall("+OK\r\n".encode())
         elif command.startswith("EXEC"):
-            client_s.sendall("-ERR EXEC without MULTI\r\n".encode())
+            if multiCalled:
+                client_s.sendall("*0\r\n".encode())
+                multiCalled = False
+            else:
+                client_s.sendall("-ERR EXEC without MULTI\r\n".encode())
         elif command.startswith("XADD"):
             with lock:
                 key = lines[4]
