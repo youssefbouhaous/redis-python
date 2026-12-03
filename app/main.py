@@ -2,6 +2,7 @@ import socket
 import sys
 import threading
 import time
+import argparse
 
 d = {}
 lock = threading.Lock()
@@ -387,9 +388,10 @@ def handler(client_s):
 
 
 def main():
-    print("Logs from your program will appear here!")
-
-    server_socket = socket.create_server(("localhost", 6379), reuse_port=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=6379)
+    args = parser.parse_args()
+    server_socket = socket.create_server(("localhost", args.port), reuse_port=True)
 
     while True:
         client_s, client_a = server_socket.accept()
