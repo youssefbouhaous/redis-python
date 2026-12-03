@@ -53,11 +53,12 @@ def cmds(client_s, lines, command, clientM: Client):
         if clientM.multiCalled:
             client_s.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
         else:
-            key = lines[4]
-            if not key in d:
-                clientM.watch[key] = ()
-            else:
-                clientM.watch[key] = d[key]
+            keys = lines[4::2]
+            for key in keys:
+                if not key in d:
+                    clientM.watch[key] = ()
+                else:
+                    clientM.watch[key] = d[key]
             client_s.sendall("+OK\r\n".encode())
     elif clientM.multiCalled:
         print("we should be here")
