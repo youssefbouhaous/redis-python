@@ -53,6 +53,8 @@ def cmds(client_s, lines, command, clientM: Client):
     elif command.startswith("MULTI"):
         clientM.multiCalled = True
         client_s.sendall("+OK\r\n".encode())
+    elif command == "WATCH":
+        client_s.sendall("+OK\r\n".encode())
     elif command.startswith("PING"):
         client_s.sendall(b"+PONG\r\n")
     elif command.startswith("ECHO"):
