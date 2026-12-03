@@ -41,6 +41,13 @@ def cmds(client_s, lines, command, clientM: Client):
             clientM.multiCalled = False
         else:
             client_s.sendall("-ERR EXEC without MULTI\r\n".encode())
+    elif command == "DISCARD":
+        if clientM.multiCalled:
+            clientM.queue = []
+            client_s.sendall("+OK\r\n".encode())
+            clientM.multiCalled = False
+        else:
+            client_s.sendall("-ERR DISCARD without MULTI\r\n".encode())
     elif clientM.multiCalled:
         client_s.sendall("+QUEUED\r\n".encode())
     elif command.startswith("MULTI"):
