@@ -306,7 +306,8 @@ def cmds(client_s, lines, command, clientM: Client):
             client_s.sendall(
                 "-ERR value is not an integer or out of range\r\n".encode()
             )
-
+    elif command.startswith("INFO"):
+        client_s.sendall("$11\r\nrole:master\r\n".encode())
     elif command.startswith("XADD"):
         with lock:
             key = lines[4]
