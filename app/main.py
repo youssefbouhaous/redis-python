@@ -34,6 +34,8 @@ class Client:
         self.multiCalled = False
         self.queue = []
         self.watch = {}
+        self.replicaof = None
+        self.client_s = None
 
 
 def cmds(client_s, lines, command, clientM: Client):
@@ -307,7 +309,8 @@ def cmds(client_s, lines, command, clientM: Client):
                 "-ERR value is not an integer or out of range\r\n".encode()
             )
     elif command.startswith("INFO"):
-        client_s.sendall("$11\r\nrole:master\r\n".encode())
+        role = "role:" + ("master" if clientM.replicaof is None else "slave")
+        client_s.sendall(f"${len(role)}\r\n{role}\r\n".encode())
     elif command.startswith("XADD"):
         with lock:
             key = lines[4]
@@ -352,8 +355,8 @@ def cmds(client_s, lines, command, clientM: Client):
             client_s.sendall(f"${len(id)}\r\n{id}\r\n".encode())
 
 
-def handler(client_s):
-    clientM = Client()
+def handler(clientM: Client):
+    client_s =clientM.client_s
     while True:
         data = client_s.recv(1024)
         if not data:
@@ -391,12 +394,15 @@ def handler(client_s):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=6379)
+    parser.add_argument("--replicaof", type=str, default=None)
     args = parser.parse_args()
     server_socket = socket.create_server(("localhost", args.port), reuse_port=True)
-
     while True:
         client_s, client_a = server_socket.accept()
-        threading.Thread(target=handler, args=(client_s,)).start()
+        clientM = Client()
+        clientM.client_s = client_s
+        clientM.replicaof = args.replicaof
+        threading.Thread(target=handler, args=(clientM,)).start()
 
 
 if __name__ == "__main__":
