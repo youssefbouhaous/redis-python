@@ -400,11 +400,17 @@ def main():
     parser.add_argument("--replicaof", type=str, default=None)
     args = parser.parse_args()
     server_socket = socket.create_server(("localhost", args.port), reuse_port=True)
+    if not args.replicaof is None:
+            master_host, master_port = args.replicaof.split()
+            master_port = int(master_port)
+            master_socket = socket.create_connection((master_host, master_port))
+            master_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
     while True:
         client_s, client_a = server_socket.accept()
         clientM = Client()
         clientM.client_s = client_s
         clientM.replicaof = args.replicaof
+
         threading.Thread(target=handler, args=(clientM,)).start()
 
 
