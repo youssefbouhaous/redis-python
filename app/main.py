@@ -310,7 +310,10 @@ def cmds(client_s, lines, command, clientM: Client):
             )
     elif command.startswith("INFO"):
         role = "role:" + ("master" if clientM.replicaof is None else "slave")
-        client_s.sendall(f"${len(role)}\r\n{role}\r\n".encode())
+        master_replid = "master_replid:" + "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb"
+        master_repl_offset = "master_repl_offset:" + "0"
+        response = role + "\r\n" + master_replid + "\r\n" + master_repl_offset
+        client_s.sendall(f"${len(response)}\r\n{response}\r\n".encode())
     elif command.startswith("XADD"):
         with lock:
             key = lines[4]
