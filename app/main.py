@@ -314,6 +314,8 @@ def cmds(client_s, lines, command, clientM: Client):
         master_repl_offset = "master_repl_offset:" + "0"
         response = role + "\r\n" + master_replid + "\r\n" + master_repl_offset
         client_s.sendall(f"${len(response)}\r\n{response}\r\n".encode())
+    elif command.startswith("REPLCONF"):
+        client_s.sendall("+OK\r\n".encode())
     elif command.startswith("XADD"):
         with lock:
             key = lines[4]
@@ -405,6 +407,8 @@ def main():
             master_port = int(master_port)
             master_socket = socket.create_connection((master_host, master_port))
             master_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
+            master_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${len(str(args.port))}\r\n{args.port}\r\n".encode())
+            master_socket.sendall("*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n".encode())
     while True:
         client_s, client_a = server_socket.accept()
         clientM = Client()
