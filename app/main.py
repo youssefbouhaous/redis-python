@@ -395,7 +395,14 @@ def handler(clientM: Client):
         else:
             cmds(client_s, lines, command, clientM)
 
-
+def sendasync(master_socket, args):
+    master_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
+    master_socket.recv(1024)
+    master_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${len(str(args.port))}\r\n{args.port}\r\n".encode())
+    master_socket.recv(1024)
+    master_socket.sendall("*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n".encode())
+    master_socket.recv(1024)
+    
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=6379)
@@ -403,18 +410,16 @@ def main():
     args = parser.parse_args()
     server_socket = socket.create_server(("localhost", args.port), reuse_port=True)
     if not args.replicaof is None:
-            master_host, master_port = args.replicaof.split()
-            master_port = int(master_port)
-            master_socket = socket.create_connection((master_host, master_port))
-            master_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
-            master_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${len(str(args.port))}\r\n{args.port}\r\n".encode())
-            master_socket.sendall("*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n".encode())
+        master_host, master_port = args.replicaof.split()
+        master_port = int(master_port)
+        master_socket = socket.create_connection((master_host, master_port))
+        sendasync(master_socket, args)
     while True:
         client_s, client_a = server_socket.accept()
         clientM = Client()
         clientM.client_s = client_s
         clientM.replicaof = args.replicaof
-
+        
         threading.Thread(target=handler, args=(clientM,)).start()
 
 
