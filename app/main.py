@@ -316,6 +316,8 @@ def cmds(client_s, lines, command, clientM: Client):
         client_s.sendall(f"${len(response)}\r\n{response}\r\n".encode())
     elif command.startswith("REPLCONF"):
         client_s.sendall("+OK\r\n".encode())
+    elif command.startswith("PSYNC"):
+        client_s.sendall(f"+FULLRESYNC 8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb 0\r\n".encode())
     elif command.startswith("XADD"):
         with lock:
             key = lines[4]
@@ -401,6 +403,8 @@ def sendasync(master_socket, args):
     master_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${len(str(args.port))}\r\n{args.port}\r\n".encode())
     master_socket.recv(1024)
     master_socket.sendall("*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n".encode())
+    master_socket.recv(1024)
+    master_socket.sendall(b"*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n")
     master_socket.recv(1024)
     
 def main():
